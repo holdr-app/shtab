@@ -20,19 +20,20 @@ const TABS = [
   ['vault', 'Склад', '<path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8z"/><path d="M3 4h18v4H3zM10 12h4"/>']
 ];
 const nav = document.getElementById('nav'), view = document.getElementById('view');
-const EXTRA = { settings: 'Настройки', reports: 'Отчёты', search: 'Поиск' };
+const EXTRA = { settings: 'Настройки', reports: 'Аналитика', search: 'Поиск' };
 let cur = location.hash.slice(1) || 'today';
 addEventListener('hashchange', () => { const n = location.hash.slice(1); if (n !== cur && (TABS.some(t => t[0] === n) || EXTRA[n])) go(n); });
 function drawNav() {
   nav.innerHTML = TABS.map(([k, t, p]) => `<button data-t="${k}" ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span></button>`).join('');
 }
-async function go(name) {
+async function go(name, options) {
   if (!/Вышло обновление/.test(document.querySelector('.toast')?.textContent || '')) dismissToast();
   document.querySelectorAll('.sheet,.dlgw').forEach(x => x.remove());
   cur = name; history.replaceState(null, '', '#' + name); drawNav();
   const title = (TABS.find(t => t[0] === name) || [0, EXTRA[name]])[1];
+  view.onclick = view.onchange = null;
   view.innerHTML = `<h1>${title}</h1>`;
-  if (views[name]) await views[name](view);
+  if (views[name]) await views[name](view, options);
   else view.insertAdjacentHTML('beforeend', '<div class="card mut">Раздел в разработке.</div>');
   scrollTo(0, 0);
 }
@@ -47,5 +48,16 @@ if ('serviceWorker' in navigator) {
 window.shtab = { db, go };
 go(TABS.some(t => t[0] === cur) || EXTRA[cur] ? cur : 'today');
 initLock();
+// Смена даты при открытом приложении, в том числе после сна телефона.
+let shownDay = new Date().toDateString();
+function checkDate() {
+  const today = new Date().toDateString();
+  if (today === shownDay || document.hidden || document.querySelector('.sheet,.dlgw,.lockscr')) return;
+  if (cur === 'reports' && view.querySelector('.date-range')) return;
+  shownDay = today;
+  if (cur === 'today' || cur === 'reports') go(cur);
+}
+document.addEventListener('visibilitychange', checkDate);
+setInterval(checkDate, 60000);
 // просим браузер не вытеснять данные приложения при нехватке места
 navigator.storage?.persist?.().catch(() => {});

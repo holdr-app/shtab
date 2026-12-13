@@ -1,6 +1,6 @@
 import { register } from './registry.js';
 import * as db from './db.js';
-import { rub, esc, pad, dayKey, MONTHS, MONTHS_G, parseOldExport, DEFAULT_CATS, mergeCats } from './lib.js';
+import { rub, esc, dayKey, MONTHS, MONTHS_G, DEFAULT_CATS, sumMoney as sum, parseAmount, validDay } from './lib.js';
 import { toast, ask, askText, removeWithUndo, closeSheet, trackDirty, relDay, ICON } from './ui.js';
 
 const st = { tab: 'ov', off: 0, f: 'all', cat: '' };   // вкладка, сдвиг месяца, фильтр истории           // вкладка и сдвиг месяца
@@ -16,8 +16,7 @@ const saveCats = () => db.put('settings', { id: 'cats', v: cats });
 const saveLimits = () => db.put('settings', { id: 'limits', v: limits });
 const monthOf = off => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + off); return d; };
 const inMonth = (r, d) => { const x = new Date(r.ts); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); };
-const sum = a => a.reduce((s, r) => s + r.amount, 0);
-const usage = type => { const m = {}; for (const r of recs) if (r.type === type) m[r.cat] = (m[r.cat] || 0) + 1; return m; };
+const usage = type => { const m = Object.create(null); for (const r of recs) if (r.type === type) m[r.cat] = (m[r.cat] || 0) + 1; return m; };
 
 function head(el, d) {
   return `<div class="seg" role="tablist"><button data-act="tab" data-v="ov" role="tab" aria-selected="${st.tab === 'ov'}">Обзор</button><button data-act="tab" data-v="hist" role="tab" aria-selected="${st.tab === 'hist'}">История</button></div>
@@ -26,7 +25,7 @@ function head(el, d) {
 function overview(d) {
   const m = recs.filter(r => inMonth(r, d)), inc = sum(m.filter(r => r.type === 'inc')), exp = sum(m.filter(r => r.type === 'exp'));
   const bal = inc - exp;
-  const by = {}; for (const r of m) if (r.type === 'exp') by[r.cat] = (by[r.cat] || 0) + r.amount;
+  const by = Object.create(null); for (const r of m) if (r.type === 'exp') by[r.cat] = (by[r.cat] || 0) + r.amount;
   const rows = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([n, a]) => {
     const lim = limits[n], pct = lim ? a / lim * 100 : 0;
     const col = !lim ? 'var(--acc)' : pct > 100 ? 'var(--over)' : pct >= 90 ? 'var(--warn)' : 'var(--acc)';
@@ -55,7 +54,7 @@ function history(d) {
 }
 
 // ---- добавление записи
-function sheet(type = 'exp', pre = {}, edit = null) {
+function sheet(type = 'exp', pre = {}, edit = null, refresh = render) {
   let s = edit ? { type: edit.type, cat: edit.cat, sub: edit.sub || '', amount: String(edit.amount), date: dayKey(edit.ts), account: edit.account || 'Карта', comment: edit.comment || '' }
     : { type, cat: pre.cat || null, sub: pre.sub || '', amount: pre.amount || '', date: pre.date || dayKey(Date.now()), account: 'Карта', comment: '' };
   const root = document.createElement('div'); root.className = 'sheet'; trackDirty(root);
@@ -79,7 +78,7 @@ function sheet(type = 'exp', pre = {}, edit = null) {
   root.addEventListener('click', async e => {
     const b = e.target.closest('[data-s]'); if (!b) return; sync(); const a = b.dataset.s;
     if (a === 'close') return closeSheet(root);
-    if (a === 'del') { root.remove(); return removeWithUndo([['money', edit]], 'Запись удалена', render); }
+    if (a === 'del') { root.remove(); return removeWithUndo([['money', edit]], 'Запись удалена', refresh); }
     if (a === 'cats') return catsSheet(s.type, () => draw());
     if (a === 'type') { s.type = b.dataset.v; s.cat = null; s.sub = ''; }
     if (a === 'cat') { s.cat = b.dataset.n; s.sub = ''; }
@@ -87,15 +86,16 @@ function sheet(type = 'exp', pre = {}, edit = null) {
     if (a === 'pre') { s.cat = b.dataset.c; s.sub = b.dataset.b; s.amount = b.dataset.a; root.dataset.dirty = '1'; }
     if (a === 'cat' || a === 'sub') root.dataset.dirty = '1';
     if (a === 'save') {
-      const amount = parseFloat(String(s.amount).replace(/\s/g, '').replace(',', '.'));
-      if (!(amount > 0)) { toast('Введи сумму'); return root.querySelector('#amt').focus(); }
+      if (!validDay(s.date)) return toast('Укажи дату');
+      const amount = parseAmount(s.amount);
+      if (!(amount > 0)) { toast('Укажи сумму с точностью до копеек'); return root.querySelector('#amt').focus(); }
       if (!s.cat) return toast('Выбери категорию');
       const [y, m, d] = s.date.split('-').map(Number), t0 = edit ? new Date(edit.ts) : new Date();
       const ts = new Date(y, m - 1, d, t0.getHours(), t0.getMinutes()).getTime();
       const saved = await db.put('money', { ...(edit || {}), type: s.type, amount, cat: s.cat, sub: s.sub, account: s.account, comment: s.comment.trim(), ts });
-      root.remove(); await render();
+      root.remove(); await refresh();
       if (edit) toast('Изменения сохранены');
-      else toast(`${s.type === 'exp' ? '−' : '+'}${rub(amount)} · ${s.sub || s.cat}`, { undo: async () => { await db.del('money', saved.id); render(); } });
+      else toast(`${s.type === 'exp' ? '−' : '+'}${rub(amount)} · ${s.sub || s.cat}`, { undo: async () => { await db.del('money', saved.id); refresh(); } });
       return;
     }
     draw();
@@ -155,22 +155,16 @@ function creditSheet() {
   });
   document.body.append(r);
 }
-export async function importCsv(text) {
-  await load();
-  const rows = parseOldExport(text), have = new Set(recs.map(r => r.id)), fresh = rows.filter(r => !have.has(r.id));
-  for (const r of fresh) await db.put('money', r);
-  cats = mergeCats(cats, rows); await saveCats();
-  return { added: fresh.length, total: rows.length };
-}
-export async function openAdd() { await load(); sheet('exp'); }
+export async function openAdd(refresh) { await load(); sheet('exp', {}, null, refresh); }
 let host;
 async function render() {
   await load();
   const d = monthOf(st.off);
-  host.innerHTML = `<h1>Финансы</h1>${head(host, d)}${st.tab === 'ov' ? overview(d) : history(d)}${recs.length ? `<button class="fab" data-act="add" aria-label="Добавить трату или доход">${ICON.plus}</button>` : ''}`;
+  host.innerHTML = `<div class="tg"><h1>Финансы</h1><button class="lnk analytics-link" data-act="reports">${ICON.chart} Аналитика</button></div>${head(host, d)}${st.tab === 'ov' ? overview(d) : history(d)}${recs.length ? `<button class="fab" data-act="add" aria-label="Добавить трату или доход">${ICON.plus}</button>` : ''}`;
 }
 async function onClick(e) {
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT') return; const a = b.dataset.act;
+  if (a === 'reports') return window.shtab.go('reports', { tab: 'money', back: 'money', anchor: dayKey(monthOf(st.off)) });
   if (a === 'tab') { st.tab = b.dataset.v; if (st.tab === 'ov') st.cat = ''; return render(); }
   if (a === 'prev') { st.off--; return render(); }
   if (a === 'next') { if (st.off < 0) st.off++; return render(); }
@@ -187,18 +181,5 @@ async function onClick(e) {
   if (a === 'hcat') { st.cat = ''; return render(); }
   if (a === 'edit') { const rec = recs.find(x => x.id === b.dataset.id); if (rec) sheet(rec.type, {}, rec); return; }
   if (a === 'cats') return catsSheet(b.dataset.v, render);
-  if (a === 'backup') {
-    const blob = new Blob([JSON.stringify(await db.exportAll())], { type: 'application/json' }), u = URL.createObjectURL(blob), l = document.createElement('a');
-    l.href = u; l.download = `dojo-${dayKey(Date.now())}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
-  }
 }
-async function onChange(e) {
-  const i = e.target.closest('input[type=file]'); if (!i || !i.files[0]) return; const a = i.dataset.act, text = await i.files[0].text(); i.value = '';
-  try {
-    if (a === 'import') {
-      const { added, total } = await importCsv(text); toast(`Добавлено ${added} из ${total}`);
-    } else { await db.importAll(JSON.parse(text)); toast('Копия восстановлена'); }
-    render();
-  } catch (err) { toast(err.message || 'Не удалось прочитать файл'); }
-}
-register('money', async el => { host = el; el.onclick = onClick; el.onchange = onChange; await render(); });
+register('money', async el => { host = el; el.onclick = onClick; el.onchange = null; await render(); });

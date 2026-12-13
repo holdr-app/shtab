@@ -1,13 +1,12 @@
 import { register } from './registry.js';
 import * as db from './db.js';
-import { esc, dayKey, pad, MONTHS_G } from './lib.js';
+import { esc, dayKey, MONTHS_G, moodOf, MOODS as MOOD_T } from './lib.js';
 import { shell, toast, shrinkImage, removeWithUndo, ICON, relDay } from './ui.js';
 import { openViewer } from './viewer.js';
 import { MONTHS } from './lib.js';
 
 const st = { tab: 'diary', q: '' };
 let host;
-const MOOD_T = ['Плохо', 'Так себе', 'Нормально', 'Хорошо', 'Отлично'];
 const fmtDay = k => { const [y, m, d] = k.split('-').map(Number); return `${d} ${MONTHS_G[m - 1]} ${y}`; };
 const hit = (o, q) => !q || (o.text + ' ' + (o.title || '')).toLowerCase().includes(q.toLowerCase());
 
@@ -42,7 +41,8 @@ async function diaryView() {
   const otd = !q && ago.length ? `<div class="card"><div class="lab">На этот день</div>${ago.map(e => `<button class="entry" data-act="edit" data-id="${esc(e.id)}"><small>${fmtDay(e.date)}</small><p>${esc(e.text.slice(0, 140))}</p></button>`).join('')}</div>` : '';
   const list = all.filter(e => hit(e, q));
   const g = {}; for (const e of list) (g[e.date] ||= []).push(e);
-  const body = Object.entries(g).map(([k, a]) => `<div class="dh"><span>${relDay(k, MONTHS_G)}</span><span>${a[0].mood ? 'Настроение: ' + MOOD_T[a[0].mood - 1] : ''}</span></div>` +
+  const manual = new Map((await db.all('settings')).map(s => [s.id, s.v]));
+  const body = Object.entries(g).map(([k, a]) => `<div class="dh"><span>${relDay(k, MONTHS_G)}</span><span>${MOOD_T[moodOf(a, manual.get('mood-' + k)) - 1] || ''}</span></div>` +
     a.map(e => `<div class="card entry2">${e.text ? `<button class="etext" data-act="edit" data-id="${esc(e.id)}"><p>${esc(e.text)}</p></button>` : ''}${photoGrid(e)}${e.text ? '' : `<button class="etext mut" data-act="edit" data-id="${esc(e.id)}">Изменить запись</button>`}</div>`).join('')).join('') || `<div class="card mut">${q ? 'Ничего не найдено.' : 'Записей пока нет. Нажми «+», чтобы написать первую.'}</div>`;
   return otd + body;
 }

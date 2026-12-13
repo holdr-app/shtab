@@ -1,0 +1,6 @@
+# Личные резервные копии
+dojo-*.json
+shtab-*.json
+*.csv
+__pycache__/
+*.pyc

@@ -172,3 +172,82 @@ a.mut{text-decoration:none;display:flex;min-height:44px;align-items:center}
 @media (pointer:coarse){.vnav{display:none}}
 .pw .pcell{position:relative;top:auto;right:auto;width:100%;height:auto;border-radius:10px;background:#1B1B1E}
 .ph3.big img{width:100%;height:100%}
+
+/* Аналитика и сводка месяца */
+.analytics-link,.report-top{display:flex;align-items:center;gap:6px}
+.report-top{justify-content:space-between;margin-top:-16px}
+.report-top .back{margin-top:0}
+.analytics-link svg{width:18px;height:18px}
+.month-recap,.report-tiles button{text-align:left}
+.month-recap .lab{color:var(--acc);margin:0;font-size:15px}
+.report-tabs{display:flex;gap:5px;margin:0;padding:0}
+.report-tabs button{font-size:clamp(11px,3.2vw,14px);padding:0 4px;flex:auto;min-width:0}
+.date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;align-items:end}
+.date-range input{display:block;width:100%;min-width:0;margin-top:4px;padding:0 5px}
+.date-range button{min-height:48px;color:var(--acc);padding:0 10px}
+.date-range [role=alert]{grid-column:1/-1;color:var(--over);font-size:13px}
+.date-range [role=alert]:empty{display:none}
+.report-body{display:flex;flex-direction:column;gap:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.report-body[hidden]{display:none}
+.report-body .inc{color:var(--acc)}
+.report-body .exp{color:var(--warn)}
+.report-body .btn,.report-body .lnk{min-height:40px}
+.report-body .lab{font-size:15px;margin-bottom:6px}
+.report-body .lab .lnk{min-height:36px;margin:-6px 0}
+.report-bal .lab{font-size:13px;flex-wrap:wrap}
+.report-bal .lab span{font-size:12px;font-weight:500;opacity:.78}
+.report-bal .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.report-bal b{display:block;margin:2px 0;font-size:clamp(15px,4vw,18px)}
+.report-bal .compare{font-size:12px;border-top:1px solid #0002;margin-top:10px;padding-top:8px}
+.report-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.report-tiles .lab{margin:0;font-size:13px;color:var(--mut)}
+.report-body .catrow .l{gap:8px;align-items:baseline}
+.report-body .catrow{padding:10px 0}
+.report-body .catrow .l>:last-child,.report-body .srow>b:last-child{flex:none;max-width:57%;text-align:right}
+.report-body .item{padding:9px 0;gap:7px}
+.report-body .item>div:first-child{flex:1}
+.report-body .item>b{max-width:52%}
+.report-body .item small{display:block;margin-top:3px}
+.report-body .item span{color:var(--mut)}
+.report-body .item .day-sums{text-align:right;max-width:50%}
+.report-body .item .day-sums b{font-size:14px}
+.report-body .report-text{white-space:pre-wrap}
+.report-body .peak+.peak{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.peak .srow{min-height:32px;border:0}
+.peak-dates{display:flex;flex-wrap:wrap;gap:4px 12px}
+.peak-dates button{font-size:14px;min-height:36px;color:var(--mut);background:none;border:0;padding:0}
+.legend{display:flex;gap:10px}
+.legend span:before{content:'';display:inline-block;width:7px;height:7px;background:var(--acc);border-radius:50%;margin-right:4px}
+.legend span+span:before{background:var(--warn)}
+.trend{display:flex;height:126px;margin:14px 0 0;background:linear-gradient(to top,var(--line) 1px,transparent 1px) bottom/100% 33.333%}
+.trend.labeled{margin-bottom:26px}
+.trend button{position:relative;display:flex;flex:1;align-items:flex-end;justify-content:center;gap:1px;height:100%;min-width:0;background:transparent;border:0;padding:0 1px}
+.trend button:not(:disabled):hover{background:#ffffff09}
+.trend button:disabled{cursor:default}
+.trend i{background:var(--acc);width:100%;max-width:18px;min-width:0;border-radius:4px 4px 0 0}
+.trend i+i{background:var(--warn)}
+.trend small{position:absolute;top:calc(100% + 4px);color:var(--mut);font-size:11px}
+.mood-row{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1fr;gap:6px;text-align:right;font-size:12px;align-items:center}
+button.mood-row{width:100%;padding:10px 0;background:none;border:0;border-top:1px solid var(--line);font-size:13px}
+.mood-row.mut{margin:14px 0 8px}
+.mood-row span:first-child{text-align:left}
+.mood-row small{display:block;color:var(--mut);margin-top:4px}
+.ph b{overflow-wrap:anywhere}
+.dlg{max-height:90dvh;overflow:auto}
+.dlg p{white-space:pre-line}
+.import-option{display:flex;align-items:center;gap:12px;font-size:14px;min-height:54px;margin-top:8px}
+.import-option input{flex:none;width:22px;min-height:22px;accent-color:var(--acc)}
+@media(max-width:380px){
+  #view{padding-left:12px;padding-right:12px}
+  .chips{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+  #nav button{width:calc((100vw - 24px)/6);font-size:9px}
+  .report-body .card{padding:12px}
+  .report-body .lab{font-size:13px}
+  .report-body .legend,.mood-row{font-size:11px}
+  .report-tabs{gap:3px}
+  .report-tabs button{padding:0 2px}
+  .date-range{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .date-range .btn{grid-column:1/-1;justify-content:center;min-height:36px}
+  .date-range .btn span{display:none}
+  .date-range .btn:before{content:"Применить даты"}
+}
