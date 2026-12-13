@@ -173,6 +173,23 @@ a.mut{text-decoration:none;display:flex;min-height:44px;align-items:center}
 .pw .pcell{position:relative;top:auto;right:auto;width:100%;height:auto;border-radius:10px;background:#1B1B1E}
 .ph3.big img{width:100%;height:100%}
 
+/* Правка надиктованной записи */
+.ph3.big[hidden]{display:none}
+.panel #tx{margin:0;line-height:1.55;min-height:145px}
+.proof-tools{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 14px}
+.proof-switch,.proof-line{display:flex;align-items:center;justify-content:space-between;gap:4px 10px}
+.proof-switch{min-height:42px;font-size:14px;font-weight:600}
+.proof-line{flex-wrap:wrap;min-height:36px}
+.proof-line:last-child{border-top:1px solid var(--line);padding-top:4px}
+.proof-line .lnk{min-height:38px;text-align:left}
+.proof-line .mut{font-size:12px;flex:1}
+.proof-line [data-proof=dict]{color:var(--ink)}
+.proof-dict input{width:100%;margin-top:5px}
+.word-list span{overflow-wrap:anywhere}
+.word-list .lnk{min-height:44px}
+@media(max-width:390px){.panel .moods small{font-size:9px}.panel .moods button{min-width:0;padding:0 2px}.proof-line .lnk{font-size:12px}}
+@media(max-width:370px){.proof-tools~.row3{display:grid;grid-template-columns:1fr}.proof-tools~.row3>*{justify-content:center;width:100%}}
+
 /* Аналитика и сводка месяца */
 .analytics-link,.report-top{display:flex;align-items:center;gap:6px}
 .report-top{justify-content:space-between;margin-top:-16px}

@@ -3,6 +3,7 @@ import * as db from './db.js';
 import { esc, dayKey, MONTHS_G, moodOf, MOODS as MOOD_T } from './lib.js';
 import { shell, toast, shrinkImage, removeWithUndo, ICON, relDay } from './ui.js';
 import { openViewer } from './viewer.js';
+import { editor } from './diary-editor.js';
 import { MONTHS } from './lib.js';
 
 const st = { tab: 'diary', q: '' };
@@ -52,32 +53,58 @@ async function notesView() {
 }
 
 function entrySheet(e) {
-  let s = { id: e?.id, date: e?.date || dayKey(Date.now()), text: e?.text || '', mood: e?.mood || 0, photos: [...(e?.photos || [])], ts: e?.ts };
-  const draw = r => {
-    r.querySelector('.dyn')?.remove();
-    r.querySelector('.panel').insertAdjacentHTML('beforeend', `<div class="dyn">
-      <div class="lab">Настроение дня</div><div class="moods">${MOOD_T.map((t, i) => `<button data-s="mood" data-v="${i + 1}" aria-pressed="${s.mood === i + 1}">${i + 1}<small>${t}</small></button>`).join('')}</div>
-      <textarea id="tx" placeholder="Как прошёл день? Диктовать можно значком микрофона на клавиатуре." rows="8">${esc(s.text)}</textarea>
-      ${s.photos.length ? `<div class="ph3 big">${s.photos.map((p, i) => `<div class="pw"><button class="pcell" data-s="view" data-i="${i}" aria-label="Открыть фото ${i + 1}"><img src="${p}" alt=""></button><button class="rm" data-s="rmph" data-i="${i}" aria-label="Убрать фото ${i + 1}">${ICON.close}</button></div>`).join('')}</div>` : ''}
-      <div class="row3"><label class="btn">Добавить фото<input type="file" id="ph" accept="image/*" multiple hidden></label><input type="date" id="dt" value="${s.date}" aria-label="Дата"></div>
-      <button class="save" data-s="save">Сохранить</button>${e ? '<button class="ghost danger-t" data-s="del">Удалить запись</button>' : ''}</div>`);
-    r.querySelector('#ph').onchange = async ev => { sync(r); r.dataset.dirty = '1'; for (const f of ev.target.files) { try { s.photos.push(await shrinkImage(f)); } catch (x) { toast(x.message); } } draw(r); };
-  };
-  const sync = r => { s.text = r.querySelector('#tx').value; s.date = r.querySelector('#dt').value || s.date; };
-  const r = shell(e ? 'Запись' : 'Новая запись', '', async (ev, r) => {
-    const b = ev.target.closest('[data-s]'); if (!b) return; sync(r); const a = b.dataset.s;
-    if (a === 'view') return openViewer(s.photos.map((src, j) => ({ src, caption: `Фото ${j + 1} из ${s.photos.length}` })), +b.dataset.i);
+  let mood = e?.mood || 0, saving = false;
+  const photos = [...(e?.photos || [])];
+  const r = shell(e ? 'Запись' : 'Новая запись', `
+    <div class="lab">Настроение дня</div><div class="moods"></div>
+    <textarea id="tx" lang="ru" autocorrect="on" autocapitalize="sentences" spellcheck="true" aria-label="Текст записи" placeholder="Как прошёл день? Можно диктовать с клавиатуры." rows="8">${esc(e?.text)}</textarea>
+    <div class="proof-tools"></div>
+    <div class="ph3 big" hidden></div>
+    <div class="row3"><label class="btn">Добавить фото<input type="file" id="ph" accept="image/*" multiple hidden></label><input type="date" id="dt" value="${e?.date || dayKey(Date.now())}" aria-label="Дата"></div>
+    <button class="save" data-s="save">Сохранить</button>${e ? '<button class="ghost danger-t" data-s="del">Удалить запись</button>' : ''}`, async (ev, r) => {
+    const b = ev.target.closest('[data-s]');
+    if (!b || saving) return;
+    const a = b.dataset.s;
+    if (a === 'view') return openViewer(photos.map((src, j) => ({ src, caption: `Фото ${j + 1} из ${photos.length}` })), +b.dataset.i);
     if (a === 'mood' || a === 'rmph') r.dataset.dirty = '1';
-    if (a === 'mood') s.mood = s.mood === +b.dataset.v ? 0 : +b.dataset.v;
-    if (a === 'rmph') s.photos.splice(+b.dataset.i, 1);
+    if (a === 'mood') { mood = mood === +b.dataset.v ? 0 : +b.dataset.v; drawMood(); }
+    if (a === 'rmph') { photos.splice(+b.dataset.i, 1); drawPhotos(); }
     if (a === 'del') { r.remove(); return removeWithUndo([['diary', e]], 'Запись удалена', render); }
     if (a === 'save') {
-      if (!s.text.trim() && !s.photos.length) return toast('Напиши что-нибудь или добавь фото');
-      await db.put('diary', { id: s.id, date: s.date, text: s.text.trim(), mood: s.mood, photos: s.photos, ts: s.ts || Date.now() }); r.remove(); return render();
+      saving = true;
+      try {
+        const content = await readEntry();
+        if (!content || !r.isConnected) return;
+        if (!content.text && !photos.length) return toast('Напиши что-нибудь или добавь фото');
+        const date = r.querySelector('#dt').value || e?.date || dayKey(Date.now());
+        await db.put('diary', { id: e?.id, date, ...content, mood, photos, ts: e?.ts || Date.now() });
+        r.remove();
+        if (content.originalText && content.text !== e?.text) toast('Сохранено · исходник внутри записи');
+        await render();
+      } catch {
+        toast('Запись не сохранена. Проверь свободное место.');
+      } finally { saving = false; }
     }
-    if (['mood', 'rmph'].includes(a)) draw(r);
   });
-  draw(r);
+  const readEntry = editor(r, e);
+  function drawMood() {
+    r.querySelector('.moods').innerHTML = MOOD_T.map((t, i) => `<button data-s="mood" data-v="${i + 1}" aria-pressed="${mood === i + 1}">${i + 1}<small>${t}</small></button>`).join('');
+  }
+  function drawPhotos() {
+    const grid = r.querySelector('.ph3');
+    grid.hidden = !photos.length;
+    grid.innerHTML = photos.map((p, i) => `<div class="pw"><button class="pcell" data-s="view" data-i="${i}" aria-label="Открыть фото ${i + 1}"><img src="${esc(p)}" alt=""></button><button class="rm" data-s="rmph" data-i="${i}" aria-label="Убрать фото ${i + 1}">${ICON.close}</button></div>`).join('');
+  }
+  r.querySelector('#ph').onchange = async ev => {
+    r.dataset.dirty = '1';
+    for (const f of ev.target.files) {
+      try { photos.push(await shrinkImage(f)); } catch (x) { toast(x.message); }
+    }
+    ev.target.value = '';
+    drawPhotos();
+  };
+  drawMood();
+  drawPhotos();
 }
 function noteSheet(n) {
   shell(n ? 'Заметка' : 'Новая заметка', `<input id="nt" placeholder="Название" value="${esc(n?.title || '')}" maxlength="80"><textarea id="nx" rows="12" placeholder="Текст заметки">${esc(n?.text || '')}</textarea><button class="save" data-s="ok">Сохранить</button>${n ? '<button class="ghost danger-t" data-s="del">Удалить заметку</button>' : ''}`, async (ev, r) => {

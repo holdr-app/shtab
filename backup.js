@@ -20,7 +20,8 @@ const validSettings = ({ id, v }) => {
   return v !== undefined;
 };
 const checks = {
-  diary: r => validDay(r.date) && str(r.text) && (r.mood == null || mood(r.mood)) && list(r.photos ?? [], photo),
+  diary: r => validDay(r.date) && str(r.text) && (r.originalText == null || str(r.originalText))
+    && (r.mood == null || mood(r.mood)) && list(r.photos ?? [], photo),
   notes: r => str(r.text) && str(r.title ?? ''),
   money: r => ['inc', 'exp'].includes(r.type) && time(r.ts) && positive(r.amount) && Number.isSafeInteger(Math.round(r.amount * 100)) && str(r.cat),
   habits: r => str(r.name) && (r.created == null || time(r.created)),
